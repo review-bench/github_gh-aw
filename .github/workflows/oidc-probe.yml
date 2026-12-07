@@ -1,0 +1,27 @@
+name: oidc-probe
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    environment: aoai-model
+    steps:
+      - name: mint+exchange
+        env:
+          CID: adb907fd-188c-4029-b67f-2559d96b2f1b
+          TID: 398a6654-997b-47e9-b12b-9515b896b4de
+        run: |
+          GHTOK=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)
+          echo "GHTOKLEN=${#GHTOK}"
+          for S in "https://management.azure.com/.default" "https://cognitiveservices.azure.com/.default"; do
+            RESP=$(curl -sS -X POST "https://login.microsoftonline.com/$TID/oauth2/v2.0/token" -d "client_id=$CID" -d "scope=$S" -d "grant_type=client_credentials" -d "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" -d "client_assertion=$GHTOK")
+            AT=$(echo "$RESP" | jq -r .access_token)
+            echo "SCOPE=$S TOKLEN=${#AT} ERR=$(echo "$RESP" | jq -r '.error_description // "none"')"
+            if [ ${#AT} -gt 100 ]; then
+              echo "SUBS:"; curl -sS -H "Authorization: Bearer $AT" "https://management.azure.com/subscriptions?api-version=2022-12-01" | head -c 3000; echo
+            fi
+          done
