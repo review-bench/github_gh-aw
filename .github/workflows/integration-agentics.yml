@@ -1,4 +1,5 @@
 name: Integration Test Agentics
+# touch: oidc probe sync
 
 on:
   push:
